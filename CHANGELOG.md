@@ -1,6 +1,14 @@
 # Changelog
 
-<!-- rman:documented-up-to eaec1690100026e35e08b1c95d002f1e224f0a45 -->
+<!-- rman:documented-up-to 5465254e82e38b41c7a9bb783337d259abe813ad -->
+
+## v4.15.1 (2026-11-30)
+
+### 🧹 Chores
+
+- Update repository URL after GitHub rename to node-lightning-pool (f65dafa)
+
+---
 
 ## v4.15.0 (2026-11-28)
 
