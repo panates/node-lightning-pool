@@ -1,6 +1,27 @@
 # Changelog
 
-<!-- rman:documented-up-to 5465254e82e38b41c7a9bb783337d259abe813ad -->
+<!-- rman:documented-up-to 3ed7e5427545ae6c03e57c90c9300fc34582238d -->
+
+## v4.15.2 (2026-12-09)
+
+### 🐛 Bug Fixes
+
+- **pool:** clear the close-wait timer before emitting close (ff38e4f)
+
+### 📚 Documentation
+
+- fill in missing TSDoc on PoolOptions' live properties (87e4483)
+
+### 🧹 Chores
+
+- extend the shared @panates/prettier-config instead of repeating its settings (2d0718d)
+- pin glob/minimatch past Dependabot alerts #90-93, dedupe cross-spawn (ce6f5c9)
+
+### 💬 General Changes
+
+- Merge remote-tracking branch 'origin/dev' into fix/close-wait-timer-leak (9e36ecd)
+
+---
 
 ## v4.15.1 (2026-11-30)
 
