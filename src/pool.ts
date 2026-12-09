@@ -584,7 +584,10 @@ export class Pool<T = any> extends EventEmitter {
     });
   }
 
-  /** Moves `item` into the acquired list, detaching it from wherever it was first. */
+  /**
+   * Moves `item` into the acquired list, detaching it from wherever it was
+   * first, and counts this as one use (see `PoolConfiguration.maxUses`).
+   */
   private _itemSetAcquired(item: ResourceItem<T>): void {
     if (item.state !== ResourceState.ACQUIRED) {
       this._itemDetach(item);
