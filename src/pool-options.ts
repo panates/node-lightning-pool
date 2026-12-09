@@ -59,7 +59,11 @@ export class PoolOptions extends EventEmitter {
     this.emit('change', 'acquireMaxRetries', this._acquireMaxRetries);
   }
 
-  /** @defaultValue `2000` (milliseconds) */
+  /**
+   * Time in milliseconds the `Pool` waits between retry attempts.
+   *
+   * @defaultValue `2000`
+   */
   get acquireRetryWait(): number {
     return this._acquireRetryWait;
   }
@@ -70,7 +74,12 @@ export class PoolOptions extends EventEmitter {
     this.emit('change', 'acquireRetryWait', this._acquireRetryWait);
   }
 
-  /** @defaultValue `0` (milliseconds) - no timeout. */
+  /**
+   * Time in milliseconds an `acquire()` call will wait for a resource
+   * before failing with a timeout error.
+   *
+   * @defaultValue `0` (milliseconds) - no timeout.
+   */
   get acquireTimeoutMillis(): number {
     return this._acquireTimeoutMillis;
   }
@@ -98,7 +107,13 @@ export class PoolOptions extends EventEmitter {
     this.emit('change', 'fifo', this.fifo);
   }
 
-  /** @defaultValue `30000` (milliseconds) */
+  /**
+   * The minimum amount of time in milliseconds a resource may sit idle in
+   * the `Pool` before the housekeeper is allowed to destroy it (subject to
+   * `min`/`minIdle`).
+   *
+   * @defaultValue `30000`
+   */
   get idleTimeoutMillis(): number {
     return this._idleTimeoutMillis;
   }
@@ -109,7 +124,12 @@ export class PoolOptions extends EventEmitter {
     this.emit('change', 'idleTimeoutMillis', this._idleTimeoutMillis);
   }
 
-  /** @defaultValue `1000` (milliseconds) */
+  /**
+   * Time in milliseconds between housekeeping passes, which enforce
+   * `idleTimeoutMillis` and `min`/`minIdle`.
+   *
+   * @defaultValue `1000`
+   */
   get houseKeepInterval() {
     return this._houseKeepInterval;
   }
@@ -125,7 +145,11 @@ export class PoolOptions extends EventEmitter {
     this.emit('change', 'houseKeepInterval', this._houseKeepInterval);
   }
 
-  /** @defaultValue `0` */
+  /**
+   * Minimum number of resources the `Pool` tries to keep alive in total.
+   *
+   * @defaultValue `0`
+   */
   get min(): number {
     return this._min;
   }
@@ -143,7 +167,12 @@ export class PoolOptions extends EventEmitter {
     this.emit('change', 'min', this._min);
   }
 
-  /** @defaultValue `0` */
+  /**
+   * Minimum number of resources the `Pool` tries to keep idle (immediately
+   * available).
+   *
+   * @defaultValue `0`
+   */
   get minIdle(): number {
     return this._minIdle;
   }
@@ -159,7 +188,11 @@ export class PoolOptions extends EventEmitter {
     this.emit('change', 'minIdle', this.minIdle);
   }
 
-  /** @defaultValue `10` */
+  /**
+   * Maximum number of resources the `Pool` will create.
+   *
+   * @defaultValue `10`
+   */
   get max(): number {
     return this._max;
   }
@@ -177,7 +210,13 @@ export class PoolOptions extends EventEmitter {
     this.emit('change', 'max', this._max);
   }
 
-  /** @defaultValue `1000` */
+  /**
+   * Maximum number of `acquire()` requests that may be queued/pending at
+   * once; further requests fail immediately with an error instead of
+   * waiting.
+   *
+   * @defaultValue `1000`
+   */
   get maxQueue(): number {
     return this._maxQueue;
   }
