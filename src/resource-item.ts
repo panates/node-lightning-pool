@@ -7,6 +7,7 @@ import { ResourceState } from './constants.js';
  * (idle/acquired) list it currently belongs to. Not part of the public API.
  */
 export class ResourceItem<T> {
+  /** Where this item currently sits: idle, acquired, or being validated. */
   state: ResourceState = ResourceState.IDLE;
   /** This item's node in the acquired list, while `state` is `ACQUIRED`/`VALIDATION`. */
   acquiredNode?: DoublyLinked.Node<ResourceItem<T>>;

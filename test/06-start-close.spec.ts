@@ -51,4 +51,13 @@ describe('Start/Close', () => {
     await pool.closeAsync(0);
     expect(Date.now() - t).toBeLessThan(100);
   });
+
+  it('should not leave the close-wait timer active once close() resolves', async () => {
+    pool.start();
+    const res = await pool.acquire();
+    await pool.releaseAsync(res);
+    await pool.closeAsync();
+    expect((pool as any)._closeWaitTimer).toStrictEqual(undefined);
+    expect((pool as any)._houseKeepTimer).toStrictEqual(undefined);
+  });
 });

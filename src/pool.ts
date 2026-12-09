@@ -551,6 +551,11 @@ export class Pool<T = any> extends EventEmitter {
       /* Check again 5 ms later */
       if (this._allResources.size || this._creating) return;
       clearInterval(this._houseKeepTimer);
+      this._houseKeepTimer = undefined;
+      if (this._closeWaitTimer) {
+        clearInterval(this._closeWaitTimer);
+        this._closeWaitTimer = undefined;
+      }
       this._state = PoolState.CLOSED;
       this._requestsProcessing = 0;
       this.emit('close');
@@ -579,7 +584,10 @@ export class Pool<T = any> extends EventEmitter {
     });
   }
 
-  /** Moves `item` into the acquired list, detaching it from wherever it was first. */
+  /**
+   * Moves `item` into the acquired list, detaching it from wherever it was
+   * first, and counts this as one use (see `PoolConfiguration.maxUses`).
+   */
   private _itemSetAcquired(item: ResourceItem<T>): void {
     if (item.state !== ResourceState.ACQUIRED) {
       this._itemDetach(item);
