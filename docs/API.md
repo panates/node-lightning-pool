@@ -3,7 +3,7 @@
 <!--
 doc-sync-marker:
   verified_version: 4.15.1
-  verified_commit: 2d0718deaeb6f18cabc08da170eae06cd0d47094
+  verified_commit: 87e4483b2db96f595ee83985e32494592c9f378e
   source_paths: src/pool.ts, src/pool-options.ts, src/pool-request.ts, src/resource-item.ts, src/types.ts, src/constants.ts, src/index.ts
 
 This doc was last read against the source at the commit/version above. In a
