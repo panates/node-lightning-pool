@@ -551,6 +551,11 @@ export class Pool<T = any> extends EventEmitter {
       /* Check again 5 ms later */
       if (this._allResources.size || this._creating) return;
       clearInterval(this._houseKeepTimer);
+      this._houseKeepTimer = undefined;
+      if (this._closeWaitTimer) {
+        clearInterval(this._closeWaitTimer);
+        this._closeWaitTimer = undefined;
+      }
       this._state = PoolState.CLOSED;
       this._requestsProcessing = 0;
       this.emit('close');

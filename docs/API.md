@@ -2,8 +2,8 @@
 
 <!--
 doc-sync-marker:
-  verified_version: 4.14.3
-  verified_commit: d1396de34b4b0be7f6e8a887dbb99e5b37e1f2c2
+  verified_version: 4.15.1
+  verified_commit: f801b1a29fc90d3b8e13d8bbacf95fe61a518ace
   source_paths: src/pool.ts, src/pool-options.ts, src/pool-request.ts, src/resource-item.ts, src/types.ts, src/constants.ts, src/index.ts
 
 This doc was last read against the source at the commit/version above. In a
