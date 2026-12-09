@@ -7,3 +7,9 @@ minimumReleaseAge: 0
 allowBuilds:
   '@swc/core': true
   unrs-resolver: true
+
+# mocha, c8 and dpdm still pull a glob/minimatch flagged by Dependabot alerts #91 and #90;
+# none of the three has a release yet that bumps past it. Pinned here instead of waiting.
+overrides:
+  glob: '>=14.0.6'
+  minimatch: '>=11.0.10'
