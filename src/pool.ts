@@ -86,14 +86,16 @@ export class Pool<T = any> extends EventEmitter {
   }
 
   /**
-   * Returns Pool options
+   * Live, mutable options of this pool - see `PoolOptions`. Changes take
+   * effect immediately.
    */
   get options(): PoolOptions {
     return this._options;
   }
 
   /**
-   * Returns number of resources that are currently acquired
+   * Returns number of resources that are currently acquired (a resource
+   * being validated before hand-out is not counted)
    */
   get acquired(): number {
     return this._acquiredResources.length;
@@ -114,15 +116,18 @@ export class Pool<T = any> extends EventEmitter {
   }
 
   /**
-   * Returns number of callers waiting to acquire a resource
+   * Returns number of `acquire()` requests queued or being processed. A
+   * request that hits `acquireTimeoutMillis` leaves the queue at once and is
+   * no longer counted.
    */
   get pending(): number {
     return this._requestQueue.length + this._requestsProcessing;
   }
 
   /**
-   * Returns number of resources in the pool
-   * regardless of whether they are idle or in use
+   * Returns number of resources in the pool, idle, acquired or being
+   * validated. A resource still being created is not counted until
+   * `factory.create()` resolves - see `creating`.
    */
   get size(): number {
     return this._allResources.size;
@@ -136,8 +141,10 @@ export class Pool<T = any> extends EventEmitter {
   }
 
   /**
-   * Starts the pool and begins creating of resources, starts the housekeeper and any other internal logic.
-   * Note: This method is not needed to be called. Pool instance will automatically be started when acquire() method is called
+   * Starts the pool: starts the housekeeper, creates resources up to
+   * `min`/`minIdle`, and emits `start`. A no-op if already started; a
+   * `CLOSED` pool starts again empty. Calling it is optional, since
+   * `acquire()` starts the pool itself.
    *
    * @throws \{@link Error\} If the pool is currently `CLOSING`.
    */
@@ -160,8 +167,9 @@ export class Pool<T = any> extends EventEmitter {
   }
 
   /**
-   * Shuts down the pool and destroys all resources. Any `acquire()` call
-   * still queued at the time this is invoked is rejected with an error.
+   * Shuts down the pool and destroys its resources (see `terminateWait` for
+   * resources still acquired). Any `acquire()` call still queued at the time
+   * this is invoked is rejected with an error.
    *
    * @returns A `Promise` that resolves once fully closed (only when no `callback` is given).
    */
@@ -170,8 +178,10 @@ export class Pool<T = any> extends EventEmitter {
   close(callback: Callback): void;
   /**
    * @param terminateWait - How long, in milliseconds, to wait for acquired
-   * resources to be released before forcibly destroying them anyway. Waits
-   * indefinitely if omitted.
+   * resources to be released. Waits indefinitely if omitted. When it
+   * elapses, the pool emits `terminate` and closes without them: resources
+   * still acquired are dropped from the pool, and `factory.destroy()` is
+   * not called for them. `0` destroys them at once instead (see `force`).
    * @param callback - Called once the pool has fully closed; if omitted, returns a `Promise` instead.
    */
   close(terminateWait?: number, callback?: Callback): void;
@@ -256,7 +266,9 @@ export class Pool<T = any> extends EventEmitter {
    *
    * @returns A `Promise` resolving to the resource (only when no `callback` is given).
    * @throws \{@link Error\} (via the `Promise` rejection or `callback`) If the pool is
-   * `CLOSING`, if `maxQueue` is exceeded, or if resource creation ultimately fails.
+   * `CLOSING` or closes while the request is queued, if `maxQueue` is
+   * reached, if `acquireTimeoutMillis` elapses, or if resource creation
+   * ultimately fails.
    */
   acquire(): Promise<T>;
   /** @param callback - Called with the acquired resource, or an error. */
@@ -281,7 +293,8 @@ export class Pool<T = any> extends EventEmitter {
 
   /**
    * Releases a previously-acquired `resource` back to the pool so it can be
-   * reused (running `factory.reset()` first, if provided).
+   * reused (running `factory.reset()` first, if provided). A resource that
+   * has reached `maxUses`, or whose `reset()` fails, is destroyed instead.
    *
    * @param resource - A previously acquired resource. A no-op (aside from invoking
    * `callback`) if it isn't currently acquired or isn't in this pool.
@@ -448,10 +461,10 @@ export class Pool<T = any> extends EventEmitter {
   }
 
   /**
-   * Creates a new resource via `factory.create()`, retrying on failure up
-   * to `acquireMaxRetries` times (waiting `acquireRetryWait` between
-   * attempts), unless `request` has already timed out or the factory threw
-   * an `AbortError`. On success, adds the resource to the pool as idle.
+   * Creates a new resource via `factory.create()`, making up to
+   * `acquireMaxRetries` attempts in total (waiting `acquireRetryWait`
+   * between them), unless `request` has already timed out or the factory
+   * threw an `AbortError`. On success, adds the resource to the pool as idle.
    *
    * @param request - The acquire request this creation is for, if any (`_ensureMin()`
    * creates resources with no associated request).

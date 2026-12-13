@@ -39,6 +39,7 @@ export class PoolOptions extends EventEmitter {
   private _maxUses = defaultValues.maxUses;
   private _validation = defaultValues.validation;
 
+  /** @param pool - The `Pool` these options belong to, kept as `pool`. */
   constructor(public readonly pool: Pool) {
     super();
     this.pool = pool;
@@ -125,8 +126,9 @@ export class PoolOptions extends EventEmitter {
   }
 
   /**
-   * Time in milliseconds between housekeeping passes, which enforce
-   * `idleTimeoutMillis` and `min`/`minIdle`.
+   * Time in milliseconds between housekeeping passes, which destroy idle
+   * resources past `idleTimeoutMillis` without going below `min`/`minIdle`.
+   * `0` turns the housekeeper off.
    *
    * @defaultValue `1000`
    */
@@ -198,8 +200,8 @@ export class PoolOptions extends EventEmitter {
   }
 
   /**
-   * Negative values reset to the default instead of being applied; `0` or
-   * below the current `min` is clamped up to at least `1`/`min`.
+   * Negative values reset to the default instead of being applied; `0` is
+   * clamped up to `1`.
    *
    * @remarks Lowering this below the current `min` also lowers `min` to
    * match, since `min` can never exceed `max`.
@@ -233,7 +235,7 @@ export class PoolOptions extends EventEmitter {
   /**
    * Number of times a resource may be handed out via `acquire()` before the
    * `Pool` retires it (destroys it on release instead of returning it to
-   * idle).
+   * idle, skipping `factory.reset()`).
    *
    * @defaultValue `0` - unlimited, a resource is never retired for this reason.
    */
