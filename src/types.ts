@@ -57,11 +57,13 @@ export interface PoolFactory<T = any> {
    * omitted (or `validation` is `false`), resources are never validated.
    *
    * @param resource - The idle resource being considered for borrow.
-   * @remarks If this throws, rejects, or resolves to `false`, the `Pool`
-   * destroys and removes the resource and tries the next idle one (or
-   * creates a new one) instead.
+   * @returns Nothing or `true` if the resource is usable, `false` if not;
+   * or a `Promise` of either.
+   * @remarks If this throws, rejects, or returns or resolves to `false`,
+   * the `Pool` destroys and removes the resource and tries the next idle
+   * one (or creates a new one) instead.
    */
-  validate?(resource: T): Promise<void | boolean> | void;
+  validate?(resource: T): Promise<void | boolean> | void | boolean;
 }
 
 /**

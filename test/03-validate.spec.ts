@@ -44,6 +44,22 @@ describe('Validating', () => {
     );
   });
 
+  it('should remove a resource when validate() returns false synchronously', async () => {
+    let n = 0;
+    const destroyed: number[] = [];
+    pool = createPool<number>({
+      create: () => ++n,
+      destroy: r => void destroyed.push(r),
+      validate: r => r !== 1,
+    });
+    const first = await pool.acquire();
+    await pool.releaseAsync(first);
+    const second = await pool.acquire();
+    expect(second).toStrictEqual(2);
+    expect(destroyed).toStrictEqual([1]);
+    pool.release(second);
+  });
+
   it('should not validate if options.validation is false', _done => {
     const done = createDoneCallback(_done);
     let k = 0;

@@ -1,5 +1,5 @@
 import { expect } from 'expect';
-import { createPool } from '../src/index.js';
+import { createPool, Pool } from '../src/index.js';
 import { TestFactory } from './support/TestFactory.js';
 
 describe('Start/Close', () => {
@@ -59,5 +59,33 @@ describe('Start/Close', () => {
     await pool.closeAsync();
     expect((pool as any)._closeWaitTimer).toStrictEqual(undefined);
     expect((pool as any)._houseKeepTimer).toStrictEqual(undefined);
+  });
+
+  it('should destroy resources still acquired once terminateWait elapses', async () => {
+    const destroyed: number[] = [];
+    let n = 0;
+    const p = new Pool<number>(
+      { create: () => ++n, destroy: r => void destroyed.push(r) },
+      { max: 2 },
+    );
+    const held = await p.acquire();
+    const released = await p.acquire();
+    await p.releaseAsync(released);
+    let terminated = false;
+    p.on('terminate', () => (terminated = true));
+    await p.closeAsync(100);
+    expect(terminated).toStrictEqual(true);
+    expect(destroyed.sort()).toStrictEqual([held, released].sort());
+    expect(p.size).toStrictEqual(0);
+  });
+
+  it('should type close(terminateWait) without callback as a Promise', async () => {
+    const p = new Pool<object>({ create: () => ({}), destroy: () => {} });
+    p.start();
+    const closing: Promise<void> = p.close(0);
+    await closing;
+    const p2 = new Pool<object>({ create: () => ({}), destroy: () => {} });
+    p2.start();
+    await p2.close(true);
   });
 });

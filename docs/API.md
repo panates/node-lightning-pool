@@ -3,7 +3,7 @@
 <!--
 doc-sync-marker:
   verified_version: 4.15.2
-  verified_commit: f8d367f7406334424a72975860f75cad29cb5935
+  verified_commit: ef33bc28ba0eee1d886c31a9bc4042af70523b32
   source_paths: src/pool.ts, src/pool-options.ts, src/pool-request.ts, src/resource-item.ts, src/types.ts, src/constants.ts, src/index.ts
 
 This doc was last read against the source at the commit/version above. In a
@@ -49,7 +49,8 @@ Any object with the following properties:
   `Promise<void>`. If it throws or rejects, the `Pool` destroys and removes the resource instead of returning it to
   the idle pool. Not called for a resource that has reached `maxUses`.
 - `validate(resource)` (optional): Called to validate a `resource` before handing it out (see the `validation`
-  option). May return `void`, a `boolean`, or a `Promise` of either. If it throws, rejects, or resolves to `false`,
+  option). May return `void`, a `boolean`, or a `Promise` of either. If it throws, rejects, or returns or resolves to
+  `false`,
   the `Pool` destroys and removes the resource and tries the next one instead.
 
 ### `options`
@@ -166,14 +167,16 @@ start(): void;
 
 ### `pool.close()` / `pool.closeAsync()`
 
-Shuts down the `Pool` and destroys its resources (see `terminateWait` for resources still acquired). Any `acquire()` call still queued at the time `close()` is
+Shuts down the `Pool` and destroys all of its resources. Any `acquire()` call still queued at the time `close()` is
 invoked is rejected with an error.
 
 ```ts
 close(): Promise<void>;
 close(callback: Callback): void;
-close(terminateWait: number, callback?: Callback): void;
-close(force: boolean, callback?: Callback): void;
+close(terminateWait: number): Promise<void>;
+close(terminateWait: number, callback: Callback): void;
+close(force: boolean): Promise<void>;
+close(force: boolean, callback: Callback): void;
 
 closeAsync(): Promise<void>;
 closeAsync(terminateWait?: number): Promise<void>;
@@ -181,15 +184,15 @@ closeAsync(force?: boolean): Promise<void>;
 ```
 
 - `terminateWait` (number): How long, in milliseconds, to wait for acquired resources to be released. Omit (or pass
-  no argument) to wait indefinitely. When it elapses, the `Pool` emits `terminate` and closes without them: resources
-  still acquired are dropped from the `Pool`, and `factory.destroy()` is not called for them.
+  no argument) to wait indefinitely. When it elapses, the `Pool` emits `terminate`, destroys the resources still
+  acquired (`factory.destroy()`) and then closes.
 - `force` (boolean): `true` is shorthand for `terminateWait: 0` (destroy acquired resources immediately, without
   waiting); `false` is shorthand for waiting indefinitely.
 - `callback`: If provided, it is called once the `Pool` has fully closed. If omitted, `close()`/`closeAsync()`
   returns a `Promise` instead.
 
 ```js
-await pool.close(5000); // wait up to 5s for active resources, then close without them
+await pool.close(5000); // wait up to 5s for active resources, then destroy them
 await pool.close(0); // close immediately, destroying acquired resources without waiting
 await pool.close(); // wait indefinitely for active resources to be released
 ```
@@ -214,8 +217,7 @@ await pool.close(); // wait indefinitely for active resources to be released
 - `start`: The `Pool` has started.
 - `closing`: The `Pool` has begun shutting down (emitted at the start of `close()`).
 - `close`: The `Pool` has finished shutting down and all resources have been destroyed.
-- `terminate`: Emitted when `close()`'s `terminateWait` elapses; resources still acquired are dropped from the `Pool`
-  without `factory.destroy()`.
+- `terminate`: Emitted when `close()`'s `terminateWait` elapses; the resources still acquired are then destroyed.
 - `create(resource)`: A new resource was created and added to the `Pool`.
 - `error(err, info)`: `factory.create()` failed. `info` is `{ requestTime, tries, maxRetries }`.
 - `acquire(resource)`: A resource was handed out to a caller.

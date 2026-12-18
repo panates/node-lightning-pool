@@ -167,9 +167,8 @@ export class Pool<T = any> extends EventEmitter {
   }
 
   /**
-   * Shuts down the pool and destroys its resources (see `terminateWait` for
-   * resources still acquired). Any `acquire()` call still queued at the time
-   * this is invoked is rejected with an error.
+   * Shuts down the pool and destroys all of its resources. Any `acquire()`
+   * call still queued at the time this is invoked is rejected with an error.
    *
    * @returns A `Promise` that resolves once fully closed (only when no `callback` is given).
    */
@@ -178,20 +177,37 @@ export class Pool<T = any> extends EventEmitter {
   close(callback: Callback): void;
   /**
    * @param terminateWait - How long, in milliseconds, to wait for acquired
-   * resources to be released. Waits indefinitely if omitted. When it
-   * elapses, the pool emits `terminate` and closes without them: resources
-   * still acquired are dropped from the pool, and `factory.destroy()` is
-   * not called for them. `0` destroys them at once instead (see `force`).
-   * @param callback - Called once the pool has fully closed; if omitted, returns a `Promise` instead.
+   * resources to be released. When it elapses, the pool emits `terminate`
+   * and destroys the resources still acquired (`factory.destroy()`), then
+   * closes. `0` destroys them at once.
+   * @returns A `Promise` that resolves once fully closed.
    */
-  close(terminateWait?: number, callback?: Callback): void;
+  close(terminateWait: number): Promise<void>;
+  /**
+   * @param terminateWait - See the overload without `callback`.
+   * @param callback - Called once the pool has fully closed.
+   */
+  close(terminateWait: number, callback: Callback): void;
   /**
    * @param force - `true` is shorthand for `terminateWait: 0` (destroy
    * acquired resources immediately, without waiting); `false` is shorthand
    * for waiting indefinitely.
-   * @param callback - Called once the pool has fully closed; if omitted, returns a `Promise` instead.
+   * @returns A `Promise` that resolves once fully closed.
    */
-  close(force?: boolean, callback?: Callback): void;
+  close(force: boolean): Promise<void>;
+  /**
+   * @param force - See the overload without `callback`.
+   * @param callback - Called once the pool has fully closed.
+   */
+  close(force: boolean, callback: Callback): void;
+  /**
+   * For a `callback` that may be `undefined`: returns a `Promise` when it is,
+   * otherwise calls it once the pool has fully closed.
+   */
+  close(
+    terminateWaitOrForce?: number | boolean,
+    callback?: Callback,
+  ): Promise<void> | void;
   close(arg0?: any, arg1?: any): any {
     let terminateWait = Infinity;
     let callback: Callback;
@@ -241,9 +257,10 @@ export class Pool<T = any> extends EventEmitter {
         }
         if (Date.now() > startTime + terminateWait) {
           clearInterval(this._closeWaitTimer);
-          this._allResources.clear();
           this._closeWaitTimer = undefined;
-          this._acquiredResources.forEach(t => this.release(t.resource));
+          /* Destroy what callers still hold, as close(0) does, so
+           * factory.destroy() runs for every resource the pool created. */
+          this._acquiredResources.forEach(t => this.destroy(t.resource));
           this.emit('terminate');
         }
       }, 50);
