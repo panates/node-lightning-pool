@@ -1,6 +1,19 @@
 # Changelog
 
-<!-- rman:documented-up-to 3ed7e5427545ae6c03e57c90c9300fc34582238d -->
+<!-- rman:documented-up-to 2312317775148175a2f3a443db80bd024784abf3 -->
+
+## v4.15.3 (2026-12-18)
+
+### 🐛 Bug Fixes
+
+- **pool:** destroy resources still acquired when close()'s terminateWait elapses (1115c59)
+- **pool:** do not reopen a closed pool on acquire() (fc53341)
+
+### 📚 Documentation
+
+- correct TSDoc and API reference against Pool behavior (ef33bc2)
+
+---
 
 ## v4.15.2 (2026-12-09)
 
