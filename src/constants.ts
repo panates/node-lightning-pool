@@ -6,7 +6,10 @@ export enum PoolState {
   STARTED = 1,
   /** Shutdown is in progress (`close()`/`closeAsync()` was called). */
   CLOSING = 2,
-  /** The `Pool` has fully shut down. Calling `start()` again brings it back to `STARTED`. */
+  /**
+   * The `Pool` has fully shut down; `acquire()` fails until `start()` is
+   * called, which brings it back to `STARTED`.
+   */
   CLOSED = 3,
 }
 

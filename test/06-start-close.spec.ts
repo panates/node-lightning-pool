@@ -1,5 +1,5 @@
 import { expect } from 'expect';
-import { createPool, Pool } from '../src/index.js';
+import { createPool, Pool, PoolState } from '../src/index.js';
 import { TestFactory } from './support/TestFactory.js';
 
 describe('Start/Close', () => {
@@ -87,5 +87,18 @@ describe('Start/Close', () => {
     const p2 = new Pool<object>({ create: () => ({}), destroy: () => {} });
     p2.start();
     await p2.close(true);
+  });
+
+  it('should not reopen a closed pool on acquire', async () => {
+    const p = new Pool<object>({ create: () => ({}), destroy: () => {} });
+    await p.releaseAsync(await p.acquire());
+    await p.closeAsync();
+    await expect(p.acquire()).rejects.toThrow('Pool is closed');
+    expect(p.state).toStrictEqual(PoolState.CLOSED);
+    expect((p as any)._houseKeepTimer).toStrictEqual(undefined);
+    p.start();
+    const r = await p.acquire();
+    expect(r).toBeDefined();
+    await p.closeAsync(0);
   });
 });

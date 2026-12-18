@@ -143,8 +143,9 @@ export class Pool<T = any> extends EventEmitter {
   /**
    * Starts the pool: starts the housekeeper, creates resources up to
    * `min`/`minIdle`, and emits `start`. A no-op if already started; a
-   * `CLOSED` pool starts again empty. Calling it is optional, since
-   * `acquire()` starts the pool itself.
+   * `CLOSED` pool starts again empty. Calling it is optional for a new
+   * pool, since `acquire()` starts it; a `CLOSED` pool must be started
+   * here before `acquire()` works again.
    *
    * @throws \{@link Error\} If the pool is currently `CLOSING`.
    */
@@ -279,11 +280,12 @@ export class Pool<T = any> extends EventEmitter {
 
   /**
    * Acquires a resource from the pool, or creates a new one if none is idle.
-   * Starts the pool (see `start()`) if it hasn't been already.
+   * Starts the pool (see `start()`) if it was never started; a `CLOSED`
+   * pool is not reopened, call `start()` for that.
    *
    * @returns A `Promise` resolving to the resource (only when no `callback` is given).
    * @throws \{@link Error\} (via the `Promise` rejection or `callback`) If the pool is
-   * `CLOSING` or closes while the request is queued, if `maxQueue` is
+   * `CLOSING` or `CLOSED`, or closes while the request is queued, if `maxQueue` is
    * reached, if `acquireTimeoutMillis` elapses, or if resource creation
    * ultimately fails.
    */
@@ -292,6 +294,11 @@ export class Pool<T = any> extends EventEmitter {
   acquire(callback: Callback): void;
   acquire(callback?: Callback): any {
     if (!callback) return promisify.fromCallback<T>(cb => this.acquire(cb));
+    /* Only a pool that was never started starts itself; a closed one stays
+     * closed until start() is called, so a late acquire() can't reopen it. */
+    if (this._state === PoolState.CLOSED) {
+      return callback(new Error('Pool is closed'));
+    }
     try {
       this.start();
     } catch (e: unknown) {

@@ -3,7 +3,7 @@
 <!--
 doc-sync-marker:
   verified_version: 4.15.2
-  verified_commit: ef33bc28ba0eee1d886c31a9bc4042af70523b32
+  verified_commit: 1115c594e513a0099d35f6ac1e4c643503092e33
   source_paths: src/pool.ts, src/pool-options.ts, src/pool-request.ts, src/resource-item.ts, src/types.ts, src/constants.ts, src/index.ts
 
 This doc was last read against the source at the commit/version above. In a
@@ -86,7 +86,8 @@ All options can also be read/written after construction via `pool.options.<name>
 
 ### `pool.acquire()`
 
-Acquires a resource from the `Pool`, or creates a new one if none is idle.
+Acquires a resource from the `Pool`, or creates a new one if none is idle. Starts a `Pool` that was never started;
+on a closed `Pool` it fails with `Pool is closed` until `start()` is called.
 
 ```ts
 acquire(): Promise<T>;
@@ -158,8 +159,8 @@ includes(resource: T): boolean;
 Starts the `Pool`: begins creating resources to satisfy `min`/`minIdle`, starts the housekeeper and emits `start`.
 A no-op if already started. Throws if the `Pool` is closing.
 
-*Note: calling this explicitly is optional - the `Pool` starts itself automatically the first time `acquire()` is
-called.*
+*Note: calling this explicitly is optional for a new `Pool` - it starts itself the first time `acquire()` is called.
+After `close()`, call `start()` to use the `Pool` again: `acquire()` does not reopen it.*
 
 ```ts
 start(): void;
@@ -244,7 +245,8 @@ The `state` property (and the `PoolState` enum exported from the package):
 - `IDLE` (`0`): The `Pool` has not been started yet.
 - `STARTED` (`1`): The `Pool` is running.
 - `CLOSING` (`2`): Shutdown is in progress.
-- `CLOSED` (`3`): The `Pool` has fully shut down. Calling `start()` again brings it back to `STARTED`.
+- `CLOSED` (`3`): The `Pool` has fully shut down. `acquire()` fails until `start()` is called, which brings it back
+  to `STARTED`.
 
 ## `ResourceState`
 
