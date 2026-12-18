@@ -12,6 +12,7 @@ export class PoolRequest {
   created: number;
   /** The caller's callback (or a resolved-Promise wrapper), invoked with the acquired resource or an error. */
   callback: Callback;
+  /** Extra data passed to the constructor; the pool itself does not set or read it. */
   options?: any;
   /** The pending `acquireTimeoutMillis` timer, if one is running. */
   timeoutHandle: any;

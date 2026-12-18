@@ -2,8 +2,8 @@
 
 <!--
 doc-sync-marker:
-  verified_version: 4.15.1
-  verified_commit: 87e4483b2db96f595ee83985e32494592c9f378e
+  verified_version: 4.15.2
+  verified_commit: 1115c594e513a0099d35f6ac1e4c643503092e33
   source_paths: src/pool.ts, src/pool-options.ts, src/pool-request.ts, src/resource-item.ts, src/types.ts, src/constants.ts, src/index.ts
 
 This doc was last read against the source at the commit/version above. In a
@@ -39,15 +39,18 @@ const pool = new Pool(factory, options);
 Any object with the following properties:
 
 - `create(info?: {tries: number, maxRetries: number})`: Called when the `Pool` needs a new resource. May return the
-  resource directly or a `Promise` that resolves to it. `info` is populated by the `Pool` itself on retry attempts
-  (see `acquireMaxRetries`) - it is not something a caller of `acquire()` passes in.
+  resource directly or a `Promise` that resolves to it. `info` is passed by the `Pool` itself on every attempt, the
+  first included - it is not something a caller of `acquire()` passes in. `info.tries` is the number of failed
+  attempts so far (`0` on the first); `info.maxRetries` mirrors `acquireMaxRetries`. Throwing (or rejecting with) an
+  `AbortError` skips any remaining retries; returning no resource is treated the same.
 - `destroy(resource)`: Called when the `Pool` wants to destroy a `resource` (where `resource` is whatever
   `factory.create` returned). May return `void` or a `Promise<void>`.
 - `reset(resource)` (optional): Called before a `resource` is returned to the idle pool. May return `void` or a
   `Promise<void>`. If it throws or rejects, the `Pool` destroys and removes the resource instead of returning it to
-  the idle pool.
+  the idle pool. Not called for a resource that has reached `maxUses`.
 - `validate(resource)` (optional): Called to validate a `resource` before handing it out (see the `validation`
-  option). May return `void`, a `boolean`, or a `Promise` of either. If it throws, rejects, or resolves to `false`,
+  option). May return `void`, a `boolean`, or a `Promise` of either. If it throws, rejects, or returns or resolves to
+  `false`,
   the `Pool` destroys and removes the resource and tries the next one instead.
 
 ### `options`
@@ -62,9 +65,11 @@ Any object with the following properties:
   `false`, last-in-first-out (the most recently released resource first). (Default `true`)
 - `idleTimeoutMillis`: The minimum amount of time in milliseconds a resource may sit idle in the `Pool` before the
   housekeeper is allowed to destroy it (subject to `min`/`minIdle`). (Default `30000`)
-- `houseKeepInterval`: Time in milliseconds between housekeeping passes, which enforce `idleTimeoutMillis` and
-  `min`/`minIdle`. (Default `1000`)
-- `min`: Minimum number of resources the `Pool` tries to keep alive in total. (Default `0`)
+- `houseKeepInterval`: Time in milliseconds between housekeeping passes, which destroy idle resources past
+  `idleTimeoutMillis` without going below `min`/`minIdle`. `0` turns the housekeeper off, so idle resources are never
+  evicted. (Default `1000`)
+- `min`: Minimum number of resources the `Pool` tries to keep alive in total. Missing resources are created on start,
+  after each acquire, and when `min`/`minIdle` change. (Default `0`)
 - `minIdle`: Minimum number of resources the `Pool` tries to keep idle (immediately available). (Default `0`)
 - `max`: Maximum number of resources the `Pool` will create. (Default `10`)
 - `maxQueue`: Maximum number of `acquire()` requests that may be queued/pending at once; further requests fail
@@ -81,7 +86,8 @@ All options can also be read/written after construction via `pool.options.<name>
 
 ### `pool.acquire()`
 
-Acquires a resource from the `Pool`, or creates a new one if none is idle.
+Acquires a resource from the `Pool`, or creates a new one if none is idle. Starts a `Pool` that was never started;
+on a closed `Pool` it fails with `Pool is closed` until `start()` is called.
 
 ```ts
 acquire(): Promise<T>;
@@ -100,7 +106,8 @@ pool.acquire((err, resource) => {
 
 ### `pool.release()` / `pool.releaseAsync()`
 
-Releases an acquired resource back to the `Pool` so it can be reused.
+Releases an acquired resource back to the `Pool` so it can be reused. A resource that has reached `maxUses`, or
+whose `factory.reset()` fails, is destroyed instead.
 
 ```ts
 release(resource: T, callback?: Callback): void;
@@ -149,10 +156,11 @@ includes(resource: T): boolean;
 
 ### `pool.start()`
 
-Starts the `Pool`: begins creating resources to satisfy `min`/`minIdle` and starts the housekeeper.
+Starts the `Pool`: begins creating resources to satisfy `min`/`minIdle`, starts the housekeeper and emits `start`.
+A no-op if already started. Throws if the `Pool` is closing.
 
-*Note: calling this explicitly is optional - the `Pool` starts itself automatically the first time `acquire()` is
-called.*
+*Note: calling this explicitly is optional for a new `Pool` - it starts itself the first time `acquire()` is called.
+After `close()`, call `start()` to use the `Pool` again: `acquire()` does not reopen it.*
 
 ```ts
 start(): void;
@@ -166,35 +174,38 @@ invoked is rejected with an error.
 ```ts
 close(): Promise<void>;
 close(callback: Callback): void;
-close(terminateWait: number, callback?: Callback): void;
-close(force: boolean, callback?: Callback): void;
+close(terminateWait: number): Promise<void>;
+close(terminateWait: number, callback: Callback): void;
+close(force: boolean): Promise<void>;
+close(force: boolean, callback: Callback): void;
 
 closeAsync(): Promise<void>;
 closeAsync(terminateWait?: number): Promise<void>;
 closeAsync(force?: boolean): Promise<void>;
 ```
 
-- `terminateWait` (number): How long, in milliseconds, to wait for acquired resources to be released before forcibly
-  destroying them anyway. Omit (or pass no argument) to wait indefinitely.
+- `terminateWait` (number): How long, in milliseconds, to wait for acquired resources to be released. Omit (or pass
+  no argument) to wait indefinitely. When it elapses, the `Pool` emits `terminate`, destroys the resources still
+  acquired (`factory.destroy()`) and then closes.
 - `force` (boolean): `true` is shorthand for `terminateWait: 0` (destroy acquired resources immediately, without
   waiting); `false` is shorthand for waiting indefinitely.
 - `callback`: If provided, it is called once the `Pool` has fully closed. If omitted, `close()`/`closeAsync()`
   returns a `Promise` instead.
 
 ```js
-await pool.close(5000); // wait up to 5s for active resources, then force-close
+await pool.close(5000); // wait up to 5s for active resources, then destroy them
 await pool.close(0); // close immediately, destroying acquired resources without waiting
 await pool.close(); // wait indefinitely for active resources to be released
 ```
 
 ## Properties
 
-- `acquired` (`number`): Number of resources currently acquired.
+- `acquired` (`number`): Number of resources currently acquired. A resource being validated is not counted.
 - `available` (`number`): Number of idle resources.
 - `creating` (`number`): Number of resources currently being created.
 - `pending` (`number`): Number of `acquire()` requests currently queued/being processed. A request that hits
   `acquireTimeoutMillis` leaves the queue at once and is no longer counted.
-- `size` (`number`): Total number of resources in the `Pool`, idle or acquired. A resource still being created is not
+- `size` (`number`): Total number of resources in the `Pool`, idle, acquired or being validated. A resource still being created is not
   counted until `factory.create()` resolves - see `creating`.
 - `state` (`PoolState`): Current lifecycle state of the `Pool` - see [`PoolState`](#poolstate) below.
 - `options` (`PoolOptions`): A live, mutable options object - every option above is a get/set property on it, and
@@ -207,8 +218,7 @@ await pool.close(); // wait indefinitely for active resources to be released
 - `start`: The `Pool` has started.
 - `closing`: The `Pool` has begun shutting down (emitted at the start of `close()`).
 - `close`: The `Pool` has finished shutting down and all resources have been destroyed.
-- `terminate`: Emitted when `close()`'s `terminateWait` elapses and acquired resources are force-released instead of
-  waited for further.
+- `terminate`: Emitted when `close()`'s `terminateWait` elapses; the resources still acquired are then destroyed.
 - `create(resource)`: A new resource was created and added to the `Pool`.
 - `error(err, info)`: `factory.create()` failed. `info` is `{ requestTime, tries, maxRetries }`.
 - `acquire(resource)`: A resource was handed out to a caller.
@@ -235,7 +245,8 @@ The `state` property (and the `PoolState` enum exported from the package):
 - `IDLE` (`0`): The `Pool` has not been started yet.
 - `STARTED` (`1`): The `Pool` is running.
 - `CLOSING` (`2`): Shutdown is in progress.
-- `CLOSED` (`3`): The `Pool` has fully shut down. Calling `start()` again brings it back to `STARTED`.
+- `CLOSED` (`3`): The `Pool` has fully shut down. `acquire()` fails until `start()` is called, which brings it back
+  to `STARTED`.
 
 ## `ResourceState`
 

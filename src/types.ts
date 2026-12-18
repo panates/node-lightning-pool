@@ -17,20 +17,22 @@ export interface PoolFactory<T = any> {
   /**
    * Called when the `Pool` needs a new resource.
    *
-   * @param info - Populated by the `Pool` itself on retry attempts (see
-   * `PoolConfiguration.acquireMaxRetries`) - not something a caller of
-   * `acquire()` passes in. `info.tries` is the number of attempts made so
-   * far for this resource; `info.maxRetries` mirrors `acquireMaxRetries`.
+   * @param info - Passed by the `Pool` itself on every attempt, the first
+   * included - not something a caller of `acquire()` passes in.
+   * `info.tries` is the number of failed attempts so far for this resource
+   * (`0` on the first); `info.maxRetries` mirrors `acquireMaxRetries`.
    * @returns The new resource, or a `Promise` that resolves to it. Throwing
    * (or rejecting with) an `AbortError` skips any remaining retries and
-   * fails the pending `acquire()` immediately.
+   * fails the pending `acquire()` immediately. Returning no resource (a
+   * falsy value) is treated the same as an `AbortError`.
    */
   create(info?: { tries: number; maxRetries: number }): Promise<T> | T;
 
   /**
    * Called when the `Pool` wants to destroy a `resource` - on eviction
    * (`idleTimeoutMillis`), on `pool.destroy()`/`destroyAsync()`, on
-   * `reset`/`validate` failure, and when the `Pool` itself closes.
+   * `reset`/`validate` failure, on release once `maxUses` is reached, and
+   * when the `Pool` itself closes.
    *
    * @param resource - The resource to destroy, as returned by `create()`.
    */
@@ -39,7 +41,8 @@ export interface PoolFactory<T = any> {
   /**
    * Called before a `resource` is returned to the idle pool after being
    * released (see `Pool.release()`/`releaseAsync()`). Optional - if
-   * omitted, released resources go straight back to idle.
+   * omitted, released resources go straight back to idle. Not called for a
+   * resource that has reached `maxUses`, since it is destroyed instead.
    *
    * @param resource - The resource being released, as returned by `create()`.
    * @remarks If this throws, rejects, or its returned `Promise` rejects,
@@ -54,11 +57,13 @@ export interface PoolFactory<T = any> {
    * omitted (or `validation` is `false`), resources are never validated.
    *
    * @param resource - The idle resource being considered for borrow.
-   * @remarks If this throws, rejects, or resolves to `false`, the `Pool`
-   * destroys and removes the resource and tries the next idle one (or
-   * creates a new one) instead.
+   * @returns Nothing or `true` if the resource is usable, `false` if not;
+   * or a `Promise` of either.
+   * @remarks If this throws, rejects, or returns or resolves to `false`,
+   * the `Pool` destroys and removes the resource and tries the next idle
+   * one (or creates a new one) instead.
    */
-  validate?(resource: T): Promise<void | boolean> | void;
+  validate?(resource: T): Promise<void | boolean> | void | boolean;
 }
 
 /**
@@ -112,8 +117,9 @@ export interface PoolConfiguration {
   idleTimeoutMillis?: number;
 
   /**
-   * Time in milliseconds between housekeeping passes, which enforce
-   * `idleTimeoutMillis` and `min`/`minIdle`.
+   * Time in milliseconds between housekeeping passes, which destroy idle
+   * resources past `idleTimeoutMillis` without going below `min`/`minIdle`.
+   * `0` turns the housekeeper off, so idle resources are never evicted.
    *
    * @defaultValue `1000`
    */
@@ -121,6 +127,8 @@ export interface PoolConfiguration {
 
   /**
    * Minimum number of resources the `Pool` tries to keep alive in total.
+   * Missing resources are created on start, after each acquire, and when
+   * `min`/`minIdle` change.
    *
    * @defaultValue `0`
    */
